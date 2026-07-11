@@ -4,34 +4,35 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>🌀 Wind Chimes + Drums</title>
-  <meta name="description" content="Full-screen wind chimes with drums below. Gentle wind, chance melodies, Sanzo Wada colors.">
+  <meta name="description" content="Full-screen wind chimes with drums. Giant hanging tubes, gentle wind, Sanzo Wada colors.">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body { width: 100%; height: 100%; overflow: hidden; background: #14141e; font-family: 'Georgia', serif; }
     canvas { display: block; }
     #ui {
-      position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
-      color: rgba(255,255,255,.25); font-size: 10px; text-align: center; pointer-events: none;
+      position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+      color: rgba(255,255,255,.2); font-size: 9px; text-align: center; pointer-events: none;
       z-index: 10; letter-spacing: 3px; text-transform: uppercase;
-      background: rgba(0,0,0,.3); padding: 5px 16px; border-radius: 16px;
-      border: 1px solid rgba(255,255,255,.04);
+      background: rgba(0,0,0,.3); padding: 4px 14px; border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.03);
     }
     #wind-meter {
-      position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
-      font-size: 28px; pointer-events: none; z-index: 5;
-      text-align: center; transition: all .5s; opacity: 0.25;
+      position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%);
+      font-size: 24px; pointer-events: none; z-index: 5;
+      text-align: center; transition: opacity .5s; opacity: 0.2;
     }
     #note-display {
-      position: fixed; bottom: 75px; left: 50%; transform: translateX(-50%);
-      color: rgba(255,255,255,.06); font-size: 13px; pointer-events: none;
+      position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+      color: rgba(255,255,255,.05); font-size: 12px; pointer-events: none;
       z-index: 5; text-align: center; font-family: 'Georgia', serif; font-style: italic;
+      transition: opacity .4s;
     }
-    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
     body { animation: fadeIn 2s ease; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
   </style>
 </head>
 <body>
-  <div id="ui">🎐 wind chimes + drums · full screen · chance music</div>
+  <div id="ui">🎐 wind chimes + drums · giant tubes</div>
   <div id="note-display">·</div>
   <div id="wind-meter">🍃</div>
 
@@ -40,11 +41,11 @@
   <script>
     const {
       Engine, Render, Runner, Bodies, Body, Events, Composite,
-      Constraint, Mouse, MouseConstraint, Vector
+      Constraint, Mouse, MouseConstraint
     } = Matter;
 
     const engine = Engine.create();
-    engine.gravity.y = 0.35;
+    engine.gravity.y = 0.3;
 
     const w = window.innerWidth, h = window.innerHeight;
     const render = Render.create({
@@ -55,9 +56,6 @@
         pixelRatio: window.devicePixelRatio, hasBounds: true
       }
     });
-
-    render.canvas.style.width = w + 'px';
-    render.canvas.style.height = h + 'px';
 
     // ── Sanzo Wada palette ──
     const palette = [
@@ -77,157 +75,124 @@
       { hex: '#3a7a5e', name: 'Moss' },
     ];
 
-    // ── Audio setup ──
-    const masterReverb = new Tone.Reverb({ decay: 15, wet: 0.5 }).toDestination();
-    const masterDelay = new Tone.FeedbackDelay('4n', 0.12).connect(masterReverb);
+    // ── Audio ──
+    const masterReverb = new Tone.Reverb({ decay: 20, wet: 0.5 }).toDestination();
+    const masterDelay = new Tone.FeedbackDelay('4n', 0.1).connect(masterReverb);
 
-    // Chime voices
-    function createChimeVoice(note, lengthRatio) {
-      const vol = -8 - Math.random() * 4;
-      const decay = 1.5 + lengthRatio * 4;
-
+    function createChimeVoice(note, lengthPct) {
+      const vol = -8 - Math.random() * 3;
+      const decay = 1 + lengthPct * 4;
       const metal = new Tone.MetalSynth({
         frequency: note,
-        envelope: { attack: 0.002, decay: decay, release: decay * 1.5 },
-        harmonicity: 2 + lengthRatio * 2,
-        modulationIndex: 6 + lengthRatio * 10,
-        resonance: 400 + lengthRatio * 500,
+        envelope: { attack: 0.003, decay: decay, release: decay * 1.5 },
+        harmonicity: 1.5 + lengthPct * 3,
+        modulationIndex: 4 + lengthPct * 16,
+        resonance: 300 + lengthPct * 700,
         volume: vol
       }).connect(masterDelay);
-
       const sine = new Tone.Synth({
         oscillator: { type: 'sine' },
-        envelope: { attack: 0.005, decay: decay * 1.5, sustain: 0.05, release: decay * 2 },
+        envelope: { attack: 0.005, decay: decay * 1.5, sustain: 0.03, release: decay * 2 },
         volume: vol - 6
       }).connect(masterDelay);
-
-      return { metal, sine, note, volume: vol };
+      return { metal, sine, note, vol };
     }
 
-    // Drum voices (lower, more percussive)
     function createDrumVoice(note) {
-      const vol = -6 - Math.random() * 3;
-
       const drum = new Tone.MembraneSynth({
         frequency: note,
-        envelope: { attack: 0.001, decay: 0.8, release: 0.3 },
-        pitchDecay: 0.05,
-        octaves: 2,
-        volume: vol
+        envelope: { attack: 0.001, decay: 1.2, release: 0.4 },
+        pitchDecay: 0.05, octaves: 2,
+        volume: -6 - Math.random() * 3
       }).connect(masterReverb);
-
       const sub = new Tone.MonoSynth({
         oscillator: { type: 'sine' },
-        envelope: { attack: 0.01, decay: 0.4, sustain: 0.05, release: 0.2 },
-        volume: vol - 4
+        envelope: { attack: 0.01, decay: 0.6, sustain: 0.03, release: 0.3 },
+        volume: -10 - Math.random() * 2
       }).connect(masterReverb);
-
       return { drum, sub, note };
     }
 
-    // ── Roof (invisible anchor line at top) ──
-    const roofY = 20;
-    const roof = Bodies.rectangle(w / 2, roofY - 10, w, 20, {
-      isStatic: true, isSensor: true,
-      render: { visible: false },
-      label: 'roof'
-    });
-    Composite.add(engine.world, roof);
+    // ── Roof anchor ──
+    const roofY = 15;
+    Composite.add(engine.world,
+      Bodies.rectangle(w / 2, roofY - 15, w, 30, { isStatic: true, isSensor: true, render: { visible: false }, label: 'roof' })
+    );
 
-    // ── Ground (invisible) ──
-    const ground = Bodies.rectangle(w / 2, h + 20, w, 40, {
-      isStatic: true, isSensor: true,
-      render: { visible: false },
-      label: 'ground'
-    });
-    Composite.add(engine.world, ground);
-
-    // Side walls (invisible, keep things in frame)
-    const leftWall = Bodies.rectangle(-15, h / 2, 30, h, {
-      isStatic: true, isSensor: true,
-      render: { visible: false },
-      label: 'wall'
-    });
-    const rightWall = Bodies.rectangle(w + 15, h / 2, 30, h, {
-      isStatic: true, isSensor: true,
-      render: { visible: false },
-      label: 'wall'
-    });
-    Composite.add(engine.world, [leftWall, rightWall]);
-
-    // ── Chimes ──
-    const chimeCount = 14;
+    // ── Chimes: 50%–90% of viewport height ──
+    const chimeCount = 12;
     const chimes = [];
-    const notes = ['C2','D2','E2','G2','A2','C3','D3','E3','G3','A3','C4','D4','E4','G4'];
+    const notes = ['C2','D2','E2','G2','A2','C3','D3','E3','G3','A3','C4','D4'];
 
     for (let i = 0; i < chimeCount; i++) {
       const color = palette[i % palette.length];
       const note = notes[i % notes.length];
-      const x = (i + 0.5) / chimeCount * w * 0.9 + w * 0.05;
+      const x = (i + 0.5) / chimeCount * w * 0.92 + w * 0.04;
 
-      // Varying sizes — some long, some short
-      const lengthRatio = 0.3 + Math.random() * 0.7; // 0.3 to 1.0
-      const tubeH = 25 + lengthRatio * 80; // 25 to 105
-      const tubeW = 4 + lengthRatio * 5;   // 4 to 9
+      // 50%–90% of viewport height, random
+      const lengthPct = 0.5 + Math.random() * 0.4;
+      const tubeH = Math.round(h * lengthPct);
+      const tubeW = 3 + lengthPct * 6;            // 3–8px wide
 
-      // Longer tubes hang lower
-      const hangY = roofY + 10;
+      const topY = roofY + 6;
+      const bottomY = topY + tubeH;
 
-      const tube = Bodies.rectangle(x, hangY + tubeH / 2, tubeW, tubeH, {
-        density: 0.001 + lengthRatio * 0.002,
-        friction: 0.2,
-        restitution: 0.3,
+      // Constraint (short string at top)
+      const stringLen = 6 + lengthPct * 4;
+
+      const tube = Bodies.rectangle(x, topY + tubeH / 2, tubeW, tubeH, {
+        density: 0.0006 + lengthPct * 0.003,
+        friction: 0.15,
+        restitution: 0.2,
         render: {
           fillStyle: color.hex,
-          strokeStyle: 'rgba(255,255,255,0.1)',
+          strokeStyle: 'rgba(255,255,255,0.08)',
           lineWidth: 0.5
         },
         label: 'chime'
       });
 
-      // Store the lengthRatio for this chime
-      tube._lengthRatio = lengthRatio;
+      tube._lengthPct = lengthPct;
       tube._note = note;
       tube._color = color;
 
       const string = Constraint.create({
-        pointA: { x: x, y: roofY },
+        pointA: { x, y: roofY },
         bodyB: tube,
         pointB: { x: 0, y: -tubeH / 2 },
-        stiffness: 0.85,
-        damping: 0.04,
-        length: 5 + lengthRatio * 3,
+        stiffness: 0.7,
+        damping: 0.08,
+        length: stringLen,
         render: {
-          strokeStyle: 'rgba(180,180,200,0.2)',
-          lineWidth: 0.3 + lengthRatio * 0.5
+          strokeStyle: 'rgba(180,180,200,0.15)',
+          lineWidth: 0.3 + lengthPct * 0.4
         }
       });
 
-      const voice = createChimeVoice(note, lengthRatio);
-      chimes.push({ body: tube, constraint: string, voice, note, color, lengthRatio });
+      const voice = createChimeVoice(note, lengthPct);
+      chimes.push({ body: tube, constraint: string, voice, note, color, lengthPct });
 
       Composite.add(engine.world, [tube, string]);
     }
 
-    // ── Drums at the bottom ──
-    const drumCount = 6;
+    // ── Drums at bottom ──
+    // Positioned below where the longest chime could end
+    const drumY = h - 50;
+    const drumCount = 7;
     const drums = [];
-    const drumNotes = ['C1','D1','E1','G1','A1','C2'];
-    const drumColors = ['#8b4513','#a0522d','#6b3a2a','#7a4a2a','#5a3a1a','#9a5a3a'];
-
-    const drumY = h - 60;
+    const drumNotes = ['C1','D1','E1','G1','A1','C2','E2'];
 
     for (let i = 0; i < drumCount; i++) {
-      const x = (i + 0.5) / drumCount * w * 0.8 + w * 0.1;
-      const drumSize = 20 + Math.random() * 20;
+      const x = (i + 0.5) / drumCount * w * 0.82 + w * 0.09;
+      const drumSize = 16 + Math.random() * 22;
 
       const drum = Bodies.circle(x, drumY, drumSize, {
         isStatic: true,
         restitution: 0.5,
         friction: 0.3,
         render: {
-          fillStyle: drumColors[i % drumColors.length],
-          strokeStyle: 'rgba(200,150,100,0.2)',
+          fillStyle: ['#8b4513','#a0522d','#6b3a2a','#7a4a2a','#5a3a1a','#9a5a3a','#4a2a0a'][i % 7],
+          strokeStyle: 'rgba(200,150,100,0.15)',
           lineWidth: 2
         },
         label: 'drum'
@@ -242,40 +207,24 @@
       Composite.add(engine.world, drum);
     }
 
-    // ── Smaller decorative drums in a second row ──
-    const drumRow2Y = h - 35;
-    const drumCount2 = 4;
-    const drumNotes2 = ['F#2','A#2','C#2','D#2'];
-
-    for (let i = 0; i < drumCount2; i++) {
-      const x = (i + 0.75) / drumCount2 * w * 0.6 + w * 0.2;
-      const drumSize = 10 + Math.random() * 10;
-
-      const drum = Bodies.circle(x, drumRow2Y, drumSize, {
-        isStatic: true,
-        restitution: 0.4,
-        render: {
-          fillStyle: '#5a3a2a',
-          strokeStyle: 'rgba(150,100,70,0.2)',
-          lineWidth: 1
-        },
+    // ── Second row of smaller drums ──
+    const drumY2 = h - 20;
+    for (let i = 0; i < 5; i++) {
+      const x = (i + 0.5) / 5 * w * 0.6 + w * 0.2;
+      const drum = Bodies.circle(x, drumY2, 8 + Math.random() * 8, {
+        isStatic: true, restitution: 0.4,
+        render: { fillStyle: '#5a3a2a', strokeStyle: 'rgba(150,100,70,0.15)', lineWidth: 1 },
         label: 'drum'
       });
-
-      drum._note = drumNotes2[i % drumNotes2.length];
-
-      const voice = createDrumVoice(drumNotes2[i % drumNotes2.length]);
-      drums.push({ body: drum, voice, note: drumNotes2[i % drumNotes2.length] });
-
+      drum._note = ['F#2','A#2','C#3','D#3','F#3'][i];
+      const voice = createDrumVoice(drum._note);
+      drums.push({ body: drum, voice, note: drum._note });
       Composite.add(engine.world, drum);
     }
 
-    // ── Clapper (the swinging ball) ──
-    const clapperSize = 12;
-    const clapper = Bodies.circle(w / 2, roofY + 50, clapperSize, {
-      density: 0.005,
-      restitution: 0.7,
-      friction: 0.02,
+    // ── Clapper ──
+    const clapper = Bodies.circle(w / 2, roofY + 60, 11, {
+      density: 0.006, restitution: 0.75, friction: 0.02,
       render: {
         fillStyle: '#c9a96e',
         strokeStyle: 'rgba(255,215,140,0.3)',
@@ -284,70 +233,49 @@
       label: 'clapper'
     });
 
-    const clapperString = Constraint.create({
-      pointA: { x: w / 2, y: roofY },
-      bodyB: clapper,
-      pointB: { x: 0, y: -clapperSize },
-      stiffness: 0.6,
-      damping: 0.03,
-      length: 15,
-      render: {
-        strokeStyle: 'rgba(200,170,120,0.3)',
-        lineWidth: 0.6
-      }
-    });
+    Composite.add(engine.world, [
+      clapper,
+      Constraint.create({
+        pointA: { x: w / 2, y: roofY },
+        bodyB: clapper,
+        pointB: { x: 0, y: -11 },
+        stiffness: 0.5,
+        damping: 0.02,
+        length: 18,
+        render: { strokeStyle: 'rgba(200,170,120,0.25)', lineWidth: 0.5 }
+      })
+    ]);
 
-    Composite.add(engine.world, [clapper, clapperString]);
-
-    // ── Wind system ──
-    let windStrength = 0;
-    let windTarget = 0;
+    // ── Wind ──
+    let windStrength = 0, windTarget = 0;
     const windMeter = document.getElementById('wind-meter');
 
     function updateWind() {
-      // Mostly still, occasional gentle gusts
-      windTarget = (Math.random() - 0.5) * 0.001;
-      if (Math.random() < 0.08) {
-        windTarget = (Math.random() - 0.5) * 0.003;
-      }
+      windTarget = (Math.random() - 0.5) * 0.0012;
+      if (Math.random() < 0.06) windTarget = (Math.random() - 0.5) * 0.004;
     }
-
-    setInterval(updateWind, 1500 + Math.random() * 2500);
+    setInterval(updateWind, 1200 + Math.random() * 2000);
     updateWind();
 
     Events.on(engine, 'beforeUpdate', () => {
-      windStrength += (windTarget - windStrength) * 0.015;
+      windStrength += (windTarget - windStrength) * 0.012;
+      const wx = windStrength;
+      const wy = windStrength * 0.06;
 
-      const windX = windStrength;
-      const windY = windStrength * 0.08;
-
-      // Apply wind to chimes (lighter chimes feel more wind)
       chimes.forEach(c => {
-        const factor = 1 - c.lengthRatio * 0.5; // shorter/lighter = more wind
-        Body.applyForce(c.body, c.body.position, {
-          x: windX * factor,
-          y: windY * factor
-        });
+        const f = 1 - c.lengthPct * 0.6;
+        Body.applyForce(c.body, c.body.position, { x: wx * f, y: wy * f });
       });
+      Body.applyForce(clapper, clapper.position, { x: wx * 2, y: wy * 0.4 });
 
-      // Apply wind to clapper
-      Body.applyForce(clapper, clapper.position, {
-        x: windX * 1.8,
-        y: windY * 0.5
-      });
-
-      // Wind meter
       const absWind = Math.abs(windStrength);
-      const emoji = absWind < 0.0004 ? '🍃' :
-                    absWind < 0.0008 ? '🌿' :
-                    absWind < 0.0015 ? '🌾' : '🌬️';
+      const emoji = absWind < 0.0004 ? '🍃' : absWind < 0.0008 ? '🌿' : absWind < 0.0018 ? '🌾' : '🌬️';
       windMeter.textContent = emoji;
-      windMeter.style.opacity = 0.15 + absWind * 600;
+      windMeter.style.opacity = 0.12 + absWind * 500;
     });
 
-    // ── Collision sounds ──
-    let lastChimeTime = {};
-    let lastDrumTime = {};
+    // ── Collisions ──
+    let lastChimeTime = {}, lastDrumTime = {};
     const noteDisplay = document.getElementById('note-display');
 
     Events.on(engine, 'collisionStart', (e) => {
@@ -355,134 +283,93 @@
         const a = pair.bodyA, b = pair.bodyB;
         const now = Date.now();
 
-        // ── Chime hit ──
+        // Chime hit
         const chimeBody = (a.label === 'chime' ? a : (b.label === 'chime' ? b : null));
         const other = (a === chimeBody ? b : a);
-
         if (chimeBody && (other.label === 'clapper' || other.label === 'chime')) {
-          const chimeData = chimes.find(c => c.body === chimeBody);
-          if (!chimeData) return;
+          const d = chimes.find(c => c.body === chimeBody);
+          if (!d) return;
+          const last = lastChimeTime[d.note] || 0;
+          if (now - last < 250) return;
+          lastChimeTime[d.note] = now;
 
-          const last = lastChimeTime[chimeData.note] || 0;
-          if (now - last < 300) return;
-          lastChimeTime[chimeData.note] = now;
+          const speed = Math.sqrt((a.velocity.x - b.velocity.x)**2 + (a.velocity.y - b.velocity.y)**2);
+          const vel = Math.min(1, Math.max(0.03, speed / 20));
+          d.voice.metal.triggerAttackRelease(d.note, `${1+vel*3}`, undefined, Math.min(0.3, vel*0.6));
+          d.voice.sine.triggerAttackRelease(d.note, `${1.5+vel*3}`, undefined, Math.min(0.1, vel*0.25));
 
-          const speed = Math.sqrt(
-            (a.velocity.x - b.velocity.x) ** 2 +
-            (a.velocity.y - b.velocity.y) ** 2
-          );
-          const vel = Math.min(1, Math.max(0.03, speed / 18));
+          noteDisplay.textContent = `${d.note} · ${d.color.name}`;
+          noteDisplay.style.color = d.color.hex;
+          noteDisplay.style.opacity = 0.6;
+          setTimeout(() => noteDisplay.style.opacity = 0.03, 500);
 
-          chimeData.voice.metal.triggerAttackRelease(
-            chimeData.note, `${1 + vel * 3}`, undefined, Math.min(0.3, vel * 0.7)
-          );
-          chimeData.voice.sine.triggerAttackRelease(
-            chimeData.note, `${1.5 + vel * 3}`, undefined, Math.min(0.12, vel * 0.3)
-          );
-
-          // Visual feedback
-          noteDisplay.textContent = `${chimeData.note} · ${chimeData.color.name}`;
-          noteDisplay.style.color = chimeData.color.hex;
-          noteDisplay.style.opacity = 0.7;
-          setTimeout(() => noteDisplay.style.opacity = 0.03, 600);
-
-          if (vel > 0.15) {
-            Body.scale(chimeBody, 1.015, 1.015);
-            setTimeout(() => Body.scale(chimeBody, 0.985, 0.985), 80);
+          if (vel > 0.12) {
+            Body.scale(chimeBody, 1.012, 1.012);
+            setTimeout(() => Body.scale(chimeBody, 0.988, 0.988), 70);
           }
         }
 
-        // ── Drum hit ──
+        // Drum hit
         const drumBody = (a.label === 'drum' ? a : (b.label === 'drum' ? b : null));
         const hitter = (a === drumBody ? b : a);
-
         if (drumBody && hitter.label === 'clapper') {
-          const drumData = drums.find(d => d.body === drumBody);
-          if (!drumData) return;
+          const d = drums.find(dr => dr.body === drumBody);
+          if (!d) return;
+          const last = lastDrumTime[d.note] || 0;
+          if (now - last < 180) return;
+          lastDrumTime[d.note] = now;
 
-          const last = lastDrumTime[drumData.note] || 0;
-          if (now - last < 200) return;
-          lastDrumTime[drumData.note] = now;
-
-          const speed = Math.sqrt(
-            (a.velocity.x - b.velocity.x) ** 2 +
-            (a.velocity.y - b.velocity.y) ** 2
-          );
+          const speed = Math.sqrt((a.velocity.x - b.velocity.x)**2 + (a.velocity.y - b.velocity.y)**2);
           const vel = Math.min(1, Math.max(0.03, speed / 20));
+          d.voice.drum.triggerAttackRelease(d.note, '0.6', undefined, Math.min(0.5, vel*0.7));
+          d.voice.sub.triggerAttackRelease(d.note, '0.4', undefined, Math.min(0.15, vel*0.3));
 
-          drumData.voice.drum.triggerAttackRelease(
-            drumData.note, `0.5`, undefined, Math.min(0.5, vel * 0.8)
-          );
-          drumData.voice.sub.triggerAttackRelease(
-            drumData.note, `0.3`, undefined, Math.min(0.2, vel * 0.4)
-          );
-
-          // Drum visual pulse
-          Body.scale(drumBody, 1.05, 1.05);
-          setTimeout(() => Body.scale(drumBody, 0.952, 0.952), 80);
+          Body.scale(drumBody, 1.06, 1.06);
+          setTimeout(() => Body.scale(drumBody, 0.943, 0.943), 70);
         }
       });
     });
 
-    // ── Interaction ──
-    // Click = directional puff of wind toward click point
+    // ── Interactions ──
     render.canvas.addEventListener('click', (e) => {
-      const dx = e.clientX - w / 2;
-      const dy = e.clientY - h / 2;
-      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-      const puff = 0.01;
-
-      chimes.forEach(c => {
-        Body.applyForce(c.body, c.body.position, {
-          x: (dx / dist) * puff * (1 - c.lengthRatio * 0.4),
-          y: (dy / dist) * puff * 0.4
-        });
-      });
+      const dx = e.clientX - w/2, dy = e.clientY - h/2;
+      const dist = Math.sqrt(dx*dx + dy*dy) || 1;
+      const puff = 0.012;
+      chimes.forEach(c => Body.applyForce(c.body, c.body.position, {
+        x: dx/dist * puff * (1 - c.lengthPct * 0.5),
+        y: dy/dist * puff * 0.3
+      }));
       Body.applyForce(clapper, clapper.position, {
-        x: (dx / dist) * puff * 1.5,
-        y: (dy / dist) * puff * 0.6
+        x: dx/dist * puff * 1.5, y: dy/dist * puff * 0.5
       });
-
-      windTarget += (dx / dist) * 0.0004;
+      windTarget += (dx/dist) * 0.0003;
     });
 
-    // Space = random gust
     document.body.onkeyup = (e) => {
       if (e.key === ' ' || e.code === 'Space') {
-        const gustX = (Math.random() - 0.5) * 0.004;
-        const gustY = -Math.random() * 0.003;
-
-        chimes.forEach(c => {
-          Body.applyForce(c.body, c.body.position, { x: gustX * (1 - c.lengthRatio * 0.3), y: gustY });
-        });
-        Body.applyForce(clapper, clapper.position, { x: gustX * 1.5, y: gustY * 1.3 });
-
+        const gx = (Math.random()-0.5)*0.005, gy = -Math.random()*0.004;
+        chimes.forEach(c => Body.applyForce(c.body, c.body.position, { x: gx * (1-c.lengthPct*0.3), y: gy }));
+        Body.applyForce(clapper, clapper.position, { x: gx*1.5, y: gy*1.3 });
         windMeter.textContent = '🌬️';
-        windMeter.style.opacity = 0.7;
-        setTimeout(() => windMeter.style.opacity = 0.15, 1000);
+        windMeter.style.opacity = 0.65;
+        setTimeout(() => windMeter.style.opacity = 0.12, 800);
       }
     };
 
     // ── Mouse drag ──
     const mouse = Mouse.create(render.canvas);
-    const mouseConstraint = MouseConstraint.create(engine, {
-      mouse,
-      constraint: { stiffness: 0.15, render: { visible: false } }
-    });
-    Composite.add(engine.world, mouseConstraint);
+    Composite.add(engine.world, MouseConstraint.create(engine, {
+      mouse, constraint: { stiffness: 0.12, render: { visible: false } }
+    }));
     render.mouse = mouse;
 
-    // ── Window resize ──
     window.addEventListener('resize', () => {
       render.canvas.width = window.innerWidth;
       render.canvas.height = window.innerHeight;
     });
 
-    // ── Start ──
     Runner.run(Runner.create(), engine);
     Render.run(render);
-
-    console.log('🎐 Wind chimes + drums ready');
   </script>
 </body>
 </html>
