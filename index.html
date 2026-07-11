@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>🌀 Wind Chimes</title>
+  <meta name="description" content="A gentle wind chime simulator — physics, chance-based melody, Sanzo Wada colors.">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #1a1a24; font-family: 'Georgia', serif; }
+    canvas { display: block; }
+    #ui {
+      position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+      color: rgba(255,255,255,.4); font-size: 11px; text-align: center; pointer-events: none;
+      z-index: 10; letter-spacing: 2px; text-transform: uppercase;
+      background: rgba(0,0,0,.3); padding: 6px 18px; border-radius: 20px;
+      border: 1px solid rgba(255,255,255,.04);
+    }
+    #wind-meter {
+      position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%);
+      color: rgba(255,255,255,.12); font-size: 24px; pointer-events: none;
+      z-index: 5; text-align: center; transition: all .3s; font-family: 'Georgia', serif;
+    }
+    #note-display {
+      position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+      color: rgba(255,255,255,.06); font-size: 14px; pointer-events: none;
+      z-index: 5; text-align: center; font-family: 'Georgia', serif; font-style: italic;
+    }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    body { animation: fadeIn 2s ease; }
+  </style>
+</head>
+<body>
+  <div id="ui">🎐 wind chimes · gentle breeze · chance melodies</div>
+  <div id="wind-meter">🍃</div>
+  <div id="note-display">·</div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+  <script src="https://unpkg.com/tone@14.7.77/build/Tone.js"></script>
+  <script>
+    const {
+      Engine, Render, Runner, Bodies, Body, Events, Composite,
+      Constraint, Mouse, MouseConstraint, Vector
+    } = Matter;
+
+    const engine = Engine.create();
+    engine.gravity.y = 0.4; // gentle gravity
+
+    const w = window.innerWidth, h = window.innerHeight;
+    const render = Render.create({
+      element: document.body, engine,
+      options: {
+        width: w, height: h,
+        background: '#1a1a24', wireframes: false,
+        pixelRatio: window.devicePixelRatio, hasBounds: true
+      }
+    });
+
+    // ── Sanzo Wada inspired palette (12 colors) ──
+    const palette = [
+      { hex: '#9b1b30', name: 'Crimson' },     // 紅
+      { hex: '#c04c2c', name: 'Vermilion' },    // 朱
+      { hex: '#d4a017', name: 'Gold' },         // 金
+      { hex: '#6b8e23', name: 'Olive' },        // 橄欖
+      { hex: '#2e6b4e', name: 'Pine' },         // 松
+      { hex: '#1d6f7a', name: 'Teal' },         // 青磁
+      { hex: '#2b5f8a', name: 'Azure' },        // 瑠璃
+      { hex: '#4a3f6b', name: 'Violet' },       // 菫
+      { hex: '#7a4b6e', name: 'Plum' },         // 梅
+      { hex: '#c45a3c', name: 'Rust' },         // 錆
+      { hex: '#8b6f4e', name: 'Wicker' },       // 編
+      { hex: '#5c6a72', name: 'Stone' },        // 石
+    ];
+
+    // ── Build the chime frame ──
+    const frameW = Math.min(w * 0.7, 500);
+    const frameH = Math.min(h * 0.55, 380);
+    const frameX = w / 2 - frameW / 2;
+    const frameY = 80;
+
+    // Roof/top bar
+    const roof = Bodies.rectangle(w / 2, frameY - 10, frameW + 40, 8, {
+      isStatic: true,
+      render: {
+        fillStyle: '#2a2a3e',
+        strokeStyle: '#3a3a5e',
+        lineWidth: 1
+      },
+      label: 'roof'
+    });
+
+    // Side posts
+    const postThick = 6;
+    const leftPost = Bodies.rectangle(frameX - 10, frameY + frameH / 2, postThick, frameH, {
+      isStatic: true,
+      render: { fillStyle: '#2a2a3e', strokeStyle: '#3a3a5e', lineWidth: 1 },
+      label: 'post'
+    });
+    const rightPost = Bodies.rectangle(frameX + frameW + 10, frameY + frameH / 2, postThick, frameH, {
+      isStatic: true,
+      render: { fillStyle: '#2a2a3e', strokeStyle: '#3a3a5e', lineWidth: 1 },
+      label: 'post'
+    });
+
+    // Base board
+    const base = Bodies.rectangle(w / 2, frameY + frameH + 8, frameW + 40, 8, {
+      isStatic: true,
+      render: { fillStyle: '#2a2a3e', strokeStyle: '#3a3a5e', lineWidth: 1 },
+      label: 'base'
+    });
+
+    Composite.add(engine.world, [roof, leftPost, rightPost, base]);
+
+    // ── Chime tubes ──
+    const chimeCount = 9;
+    const chimes = [];
+    const chimeSpacing = frameW / (chimeCount + 1);
+
+    // Pentatonic scale for gentle melodies
+    const pentatonic = ['C3', 'D3', 'E3', 'G3', 'A3', 'C4', 'D4', 'E4', 'G4'];
+
+    // Audio — chime-like tones with long decay
+    const reverb = new Tone.Reverb({ decay: 12, wet: 0.6 }).toDestination();
+    const delay = new Tone.FeedbackDelay('8n', 0.15).connect(reverb);
+
+    function createChimeVoice(note, color) {
+      // A mix of sine + metal for chime-like sound
+      const vol = -10 - Math.random() * 4;
+
+      const synth = new Tone.MetalSynth({
+        frequency: note,
+        envelope: { attack: 0.002, decay: 2.5, release: 4 },
+        harmonicity: 2.5 + Math.random() * 1.5,
+        modulationIndex: 8 + Math.random() * 12,
+        resonance: 600 + Math.random() * 400,
+        volume: vol
+      }).connect(delay);
+
+      const sine = new Tone.Synth({
+        oscillator: { type: 'sine' },
+        envelope: { attack: 0.005, decay: 3, sustain: 0.1, release: 5 },
+        volume: vol - 4
+      }).connect(delay);
+
+      return { synth, sine, note, color, volume: vol };
+    }
+
+    // Create hanging chimes
+    for (let i = 0; i < chimeCount; i++) {
+      const color = palette[i % palette.length];
+      const note = pentatonic[i % pentatonic.length];
+      const x = frameX + 10 + (i + 0.5) * chimeSpacing;
+      const y = frameY + 20;
+      const tubeH = 40 + Math.random() * 30;
+      const tubeW = 6 + Math.random() * 3;
+
+      // The chime tube (rectangle)
+      const tube = Bodies.rectangle(x, y + tubeH / 2, tubeW, tubeH, {
+        density: 0.002,
+        friction: 0.3,
+        restitution: 0.4,
+        render: {
+          fillStyle: color.hex,
+          strokeStyle: 'rgba(255,255,255,0.15)',
+          lineWidth: 1
+        },
+        label: 'chime'
+      });
+
+      // String constraint (top of tube to roof)
+      const string = Constraint.create({
+        pointA: { x: x, y: frameY },
+        bodyB: tube,
+        pointB: { x: 0, y: -tubeH / 2 },
+        stiffness: 0.9,
+        damping: 0.05,
+        length: 8,
+        render: {
+          strokeStyle: 'rgba(180,180,200,0.3)',
+          lineWidth: 0.5
+        }
+      });
+
+      const voice = createChimeVoice(note, color);
+      chimes.push({ body: tube, constraint: string, voice, note, color });
+
+      Composite.add(engine.world, [tube, string]);
+    }
+
+    // ── Central clapper (hanging weight that swings into chimes) ──
+    const clapperX = w / 2;
+    const clapperY = frameY + 60;
+    const clapper = Bodies.circle(clapperX, clapperY, 10, {
+      density: 0.004,
+      restitution: 0.6,
+      friction: 0.05,
+      render: {
+        fillStyle: '#c9a96e',
+        strokeStyle: 'rgba(255,215,140,0.4)',
+        lineWidth: 2
+      },
+      label: 'clapper'
+    });
+
+    const clapperString = Constraint.create({
+      pointA: { x: clapperX, y: frameY - 5 },
+      bodyB: clapper,
+      pointB: { x: 0, y: -8 },
+      stiffness: 0.7,
+      damping: 0.04,
+      length: 12,
+      render: {
+        strokeStyle: 'rgba(200,170,120,0.4)',
+        lineWidth: 0.8
+      }
+    });
+
+    Composite.add(engine.world, [clapper, clapperString]);
+
+    // ── Wind system ──
+    let windStrength = 0;
+    let windTarget = 0;
+    const windMeter = document.getElementById('wind-meter');
+
+    function updateWind() {
+      // Gentle random wind — mostly calm, occasional gusts
+      windTarget = (Math.random() - 0.5) * 0.0008;
+      if (Math.random() < 0.1) {
+        // Occasional stronger gust
+        windTarget = (Math.random() - 0.5) * 0.002;
+      }
+    }
+
+    setInterval(updateWind, 2000 + Math.random() * 3000);
+    updateWind();
+
+    Events.on(engine, 'beforeUpdate', () => {
+      // Smooth wind interpolation
+      windStrength += (windTarget - windStrength) * 0.02;
+
+      // Apply wind to all chimes and clapper
+      chimes.forEach(c => {
+        Body.applyForce(c.body, c.body.position, {
+          x: windStrength,
+          y: windStrength * 0.1
+        });
+      });
+      Body.applyForce(clapper, clapper.position, {
+        x: windStrength * 1.5,
+        y: windStrength * 0.15
+      });
+
+      // Update wind meter display
+      const absWind = Math.abs(windStrength);
+      const windEmoji = absWind < 0.0003 ? '🍃' :
+                        absWind < 0.0006 ? '🌿' :
+                        absWind < 0.0012 ? '🌾' : '🌬️';
+      windMeter.textContent = windEmoji + (windStrength > 0 ? ' ~' : ' ~');
+      windMeter.style.opacity = 0.2 + absWind * 800;
+    });
+
+    // ── Collision sounds ──
+    let lastChimeTime = {};
+    const noteDisplay = document.getElementById('note-display');
+
+    Events.on(engine, 'collisionStart', (e) => {
+      e.pairs.forEach(pair => {
+        const a = pair.bodyA, b = pair.bodyB;
+        const chimeBody = (a.label === 'chime' ? a : (b.label === 'chime' ? b : null));
+        const other = (a === chimeBody ? b : a);
+
+        if (chimeBody && (other.label === 'clapper' || other.label === 'chime')) {
+          const chimeData = chimes.find(c => c.body === chimeBody);
+          if (!chimeData) return;
+
+          const now = Date.now();
+          const last = lastChimeTime[chimeData.note] || 0;
+
+          // Gentle cooldown to prevent cacophony
+          if (now - last < 400) {
+            // Still play but softer
+          } else {
+            lastChimeTime[chimeData.note] = now;
+          }
+
+          // Velocity-based volume
+          const speed = Math.sqrt(
+            (a.velocity.x - b.velocity.x) ** 2 +
+            (a.velocity.y - b.velocity.y) ** 2
+          );
+          const vel = Math.min(1, Math.max(0.05, speed / 15));
+
+          // Play chime sound
+          chimeData.voice.synth.triggerAttackRelease(
+            chimeData.note,
+            `${1.5 + vel * 2}`,
+            undefined,
+            Math.min(0.3, vel * 0.8)
+          );
+          chimeData.voice.sine.triggerAttackRelease(
+            chimeData.note,
+            `${2 + vel * 2}`,
+            undefined,
+            Math.min(0.15, vel * 0.4)
+          );
+
+          // Visual feedback
+          noteDisplay.textContent = `${chimeData.note} · ${chimeData.color.name}`;
+          noteDisplay.style.color = chimeData.color.hex;
+          noteDisplay.style.opacity = 0.6;
+
+          setTimeout(() => {
+            noteDisplay.style.opacity = 0.05;
+          }, 500);
+
+          // Gentle pulse on the tube
+          if (vel > 0.2) {
+            Body.scale(chimeBody, 1.02, 1.02);
+            setTimeout(() => Body.scale(chimeBody, 0.98, 0.98), 100);
+          }
+        }
+      });
+    });
+
+    // ── Mouse interaction ──
+    // Click anywhere to create a gentle breeze puff toward click point
+    render.canvas.addEventListener('click', (e) => {
+      const dx = e.clientX - w / 2;
+      const dy = e.clientY - frameY;
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      const puff = 0.008;
+
+      chimes.forEach(c => {
+        Body.applyForce(c.body, c.body.position, {
+          x: (dx / dist) * puff,
+          y: (dy / dist) * puff * 0.3
+        });
+      });
+      Body.applyForce(clapper, clapper.position, {
+        x: (dx / dist) * puff * 1.5,
+        y: (dy / dist) * puff * 0.5
+      });
+
+      // Wind reaction
+      windTarget += (dx / dist) * 0.0005;
+      windMeter.textContent = '💨';
+      windMeter.style.opacity = 0.8;
+      setTimeout(() => windMeter.style.opacity = 0.2, 500);
+    });
+
+    // Space bar for a gentle breeze burst
+    document.body.onkeyup = (e) => {
+      if (e.key === ' ' || e.code === 'Space') {
+        const gust = (Math.random() - 0.5) * 0.003;
+        const gustY = -(Math.random() * 0.002);
+
+        chimes.forEach(c => {
+          Body.applyForce(c.body, c.body.position, { x: gust, y: gustY });
+        });
+        Body.applyForce(clapper, clapper.position, { x: gust * 1.5, y: gustY * 1.5 });
+
+        windMeter.textContent = '🌬️';
+        windMeter.style.opacity = 0.6;
+        setTimeout(() => windMeter.style.opacity = 0.2, 800);
+      }
+    };
+
+    // ── Mouse drag support ──
+    const mouse = Mouse.create(render.canvas);
+    const mouseConstraint = MouseConstraint.create(engine, {
+      mouse,
+      constraint: { stiffness: 0.2, render: { visible: false } }
+    });
+    Composite.add(engine.world, mouseConstraint);
+    render.mouse = mouse;
+
+    // ── Start ──
+    Runner.run(Runner.create(), engine);
+    Render.run(render);
+
+    // ── Window resize ──
+    window.addEventListener('resize', () => {
+      render.canvas.width = window.innerWidth;
+      render.canvas.height = window.innerHeight;
+    });
+
+    console.log('🎐 Wind chimes ready — sit back and listen');
+  </script>
+</body>
+</html>
