@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>🌀 Wind Chimes + Drums</title>
-  <meta name="description" content="Full-screen wind chimes with drums. Giant hanging tubes, gentle wind, Sanzo Wada colors.">
+  <meta name="description" content="Full-screen wind chimes with long striker rod that hits chimes and drums.">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body { width: 100%; height: 100%; overflow: hidden; background: #14141e; font-family: 'Georgia', serif; }
@@ -14,12 +14,11 @@
       color: rgba(255,255,255,.2); font-size: 9px; text-align: center; pointer-events: none;
       z-index: 10; letter-spacing: 3px; text-transform: uppercase;
       background: rgba(0,0,0,.3); padding: 4px 14px; border-radius: 12px;
-      border: 1px solid rgba(255,255,255,.03);
     }
     #wind-meter {
       position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%);
-      font-size: 24px; pointer-events: none; z-index: 5;
-      text-align: center; transition: opacity .5s; opacity: 0.2;
+      font-size: 24px; pointer-events: none; z-index: 5; text-align: center;
+      transition: opacity .5s; opacity: 0.2;
     }
     #note-display {
       position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
@@ -32,7 +31,7 @@
   </style>
 </head>
 <body>
-  <div id="ui">🎐 wind chimes + drums · giant tubes</div>
+  <div id="ui">🎐 wind chimes + drums · long striker rod</div>
   <div id="note-display">·</div>
   <div id="wind-meter">🍃</div>
 
@@ -45,7 +44,7 @@
     } = Matter;
 
     const engine = Engine.create();
-    engine.gravity.y = 0.3;
+    engine.gravity.y = 0.25;
 
     const w = window.innerWidth, h = window.innerHeight;
     const render = Render.create({
@@ -59,20 +58,13 @@
 
     // ── Sanzo Wada palette ──
     const palette = [
-      { hex: '#9b1b30', name: 'Crimson' },
-      { hex: '#c04c2c', name: 'Vermilion' },
-      { hex: '#d4a017', name: 'Gold' },
-      { hex: '#6b8e23', name: 'Olive' },
-      { hex: '#2e6b4e', name: 'Pine' },
-      { hex: '#1d6f7a', name: 'Teal' },
-      { hex: '#2b5f8a', name: 'Azure' },
-      { hex: '#4a3f6b', name: 'Violet' },
-      { hex: '#7a4b6e', name: 'Plum' },
-      { hex: '#c45a3c', name: 'Rust' },
-      { hex: '#8b6f4e', name: 'Wicker' },
-      { hex: '#5c6a72', name: 'Stone' },
-      { hex: '#a8325a', name: 'Rose' },
-      { hex: '#3a7a5e', name: 'Moss' },
+      { hex: '#9b1b30', name: 'Crimson' }, { hex: '#c04c2c', name: 'Vermilion' },
+      { hex: '#d4a017', name: 'Gold' },    { hex: '#6b8e23', name: 'Olive' },
+      { hex: '#2e6b4e', name: 'Pine' },    { hex: '#1d6f7a', name: 'Teal' },
+      { hex: '#2b5f8a', name: 'Azure' },   { hex: '#4a3f6b', name: 'Violet' },
+      { hex: '#7a4b6e', name: 'Plum' },    { hex: '#c45a3c', name: 'Rust' },
+      { hex: '#8b6f4e', name: 'Wicker' },  { hex: '#5c6a72', name: 'Stone' },
+      { hex: '#a8325a', name: 'Rose' },    { hex: '#3a7a5e', name: 'Moss' },
     ];
 
     // ── Audio ──
@@ -82,38 +74,42 @@
     function createChimeVoice(note, lengthPct) {
       const vol = -8 - Math.random() * 3;
       const decay = 1 + lengthPct * 4;
-      const metal = new Tone.MetalSynth({
-        frequency: note,
-        envelope: { attack: 0.003, decay: decay, release: decay * 1.5 },
-        harmonicity: 1.5 + lengthPct * 3,
-        modulationIndex: 4 + lengthPct * 16,
-        resonance: 300 + lengthPct * 700,
-        volume: vol
-      }).connect(masterDelay);
-      const sine = new Tone.Synth({
-        oscillator: { type: 'sine' },
-        envelope: { attack: 0.005, decay: decay * 1.5, sustain: 0.03, release: decay * 2 },
-        volume: vol - 6
-      }).connect(masterDelay);
-      return { metal, sine, note, vol };
+      return {
+        metal: new Tone.MetalSynth({
+          frequency: note,
+          envelope: { attack: 0.003, decay, release: decay * 1.5 },
+          harmonicity: 1.5 + lengthPct * 3,
+          modulationIndex: 4 + lengthPct * 16,
+          resonance: 300 + lengthPct * 700,
+          volume: vol
+        }).connect(masterDelay),
+        sine: new Tone.Synth({
+          oscillator: { type: 'sine' },
+          envelope: { attack: 0.005, decay: decay * 1.5, sustain: 0.03, release: decay * 2 },
+          volume: vol - 6
+        }).connect(masterDelay),
+        note, vol
+      };
     }
 
     function createDrumVoice(note) {
-      const drum = new Tone.MembraneSynth({
-        frequency: note,
-        envelope: { attack: 0.001, decay: 1.2, release: 0.4 },
-        pitchDecay: 0.05, octaves: 2,
-        volume: -6 - Math.random() * 3
-      }).connect(masterReverb);
-      const sub = new Tone.MonoSynth({
-        oscillator: { type: 'sine' },
-        envelope: { attack: 0.01, decay: 0.6, sustain: 0.03, release: 0.3 },
-        volume: -10 - Math.random() * 2
-      }).connect(masterReverb);
-      return { drum, sub, note };
+      return {
+        drum: new Tone.MembraneSynth({
+          frequency: note,
+          envelope: { attack: 0.001, decay: 1.2, release: 0.4 },
+          pitchDecay: 0.05, octaves: 2,
+          volume: -6 - Math.random() * 3
+        }).connect(masterReverb),
+        sub: new Tone.MonoSynth({
+          oscillator: { type: 'sine' },
+          envelope: { attack: 0.01, decay: 0.6, sustain: 0.03, release: 0.3 },
+          volume: -10 - Math.random() * 2
+        }).connect(masterReverb),
+        note
+      };
     }
 
-    // ── Roof anchor ──
+    // ── Roof ──
     const roofY = 15;
     Composite.add(engine.world,
       Bodies.rectangle(w / 2, roofY - 15, w, 30, { isStatic: true, isSensor: true, render: { visible: false }, label: 'roof' })
@@ -129,149 +125,134 @@
       const note = notes[i % notes.length];
       const x = (i + 0.5) / chimeCount * w * 0.92 + w * 0.04;
 
-      // 50%–90% of viewport height, random
       const lengthPct = 0.5 + Math.random() * 0.4;
       const tubeH = Math.round(h * lengthPct);
-      const tubeW = 3 + lengthPct * 6;            // 3–8px wide
-
+      const tubeW = 3 + lengthPct * 6;
       const topY = roofY + 6;
-      const bottomY = topY + tubeH;
-
-      // Constraint (short string at top)
-      const stringLen = 6 + lengthPct * 4;
 
       const tube = Bodies.rectangle(x, topY + tubeH / 2, tubeW, tubeH, {
         density: 0.0006 + lengthPct * 0.003,
         friction: 0.15,
         restitution: 0.2,
-        render: {
-          fillStyle: color.hex,
-          strokeStyle: 'rgba(255,255,255,0.08)',
-          lineWidth: 0.5
-        },
+        render: { fillStyle: color.hex, strokeStyle: 'rgba(255,255,255,0.08)', lineWidth: 0.5 },
         label: 'chime'
       });
-
       tube._lengthPct = lengthPct;
       tube._note = note;
       tube._color = color;
 
-      const string = Constraint.create({
-        pointA: { x, y: roofY },
-        bodyB: tube,
-        pointB: { x: 0, y: -tubeH / 2 },
-        stiffness: 0.7,
-        damping: 0.08,
-        length: stringLen,
-        render: {
-          strokeStyle: 'rgba(180,180,200,0.15)',
-          lineWidth: 0.3 + lengthPct * 0.4
-        }
+      chimes.push({
+        body: tube,
+        constraint: Constraint.create({
+          pointA: { x, y: roofY },
+          bodyB: tube,
+          pointB: { x: 0, y: -tubeH / 2 },
+          stiffness: 0.7, damping: 0.08, length: 6 + lengthPct * 4,
+          render: { strokeStyle: 'rgba(180,180,200,0.15)', lineWidth: 0.3 + lengthPct * 0.4 }
+        }),
+        voice: createChimeVoice(note, lengthPct),
+        note, color, lengthPct
       });
 
-      const voice = createChimeVoice(note, lengthPct);
-      chimes.push({ body: tube, constraint: string, voice, note, color, lengthPct });
-
-      Composite.add(engine.world, [tube, string]);
+      Composite.add(engine.world, [tube, chimes[i].constraint]);
     }
 
     // ── Drums at bottom ──
-    // Positioned below where the longest chime could end
-    const drumY = h - 50;
-    const drumCount = 7;
+    const drumY = h - 55;
     const drums = [];
     const drumNotes = ['C1','D1','E1','G1','A1','C2','E2'];
 
-    for (let i = 0; i < drumCount; i++) {
-      const x = (i + 0.5) / drumCount * w * 0.82 + w * 0.09;
-      const drumSize = 16 + Math.random() * 22;
-
-      const drum = Bodies.circle(x, drumY, drumSize, {
-        isStatic: true,
-        restitution: 0.5,
-        friction: 0.3,
-        render: {
-          fillStyle: ['#8b4513','#a0522d','#6b3a2a','#7a4a2a','#5a3a1a','#9a5a3a','#4a2a0a'][i % 7],
-          strokeStyle: 'rgba(200,150,100,0.15)',
-          lineWidth: 2
-        },
+    for (let i = 0; i < 7; i++) {
+      const x = (i + 0.5) / 7 * w * 0.82 + w * 0.09;
+      const sz = 16 + Math.random() * 22;
+      const drum = Bodies.circle(x, drumY, sz, {
+        isStatic: true, restitution: 0.5,
+        render: { fillStyle: ['#8b4513','#a0522d','#6b3a2a','#7a4a2a','#5a3a1a','#9a5a3a','#4a2a0a'][i],
+                  strokeStyle: 'rgba(200,150,100,0.15)', lineWidth: 2 },
         label: 'drum'
       });
-
-      drum._note = drumNotes[i % drumNotes.length];
-      drum._size = drumSize;
-
-      const voice = createDrumVoice(drumNotes[i % drumNotes.length]);
-      drums.push({ body: drum, voice, note: drumNotes[i % drumNotes.length] });
-
+      drum._note = drumNotes[i];
+      drums.push({ body: drum, voice: createDrumVoice(drumNotes[i]), note: drumNotes[i] });
       Composite.add(engine.world, drum);
     }
 
-    // ── Second row of smaller drums ──
-    const drumY2 = h - 20;
+    // Second row
     for (let i = 0; i < 5; i++) {
       const x = (i + 0.5) / 5 * w * 0.6 + w * 0.2;
-      const drum = Bodies.circle(x, drumY2, 8 + Math.random() * 8, {
+      const drum = Bodies.circle(x, h - 20, 8 + Math.random() * 8, {
         isStatic: true, restitution: 0.4,
         render: { fillStyle: '#5a3a2a', strokeStyle: 'rgba(150,100,70,0.15)', lineWidth: 1 },
         label: 'drum'
       });
       drum._note = ['F#2','A#2','C#3','D#3','F#3'][i];
-      const voice = createDrumVoice(drum._note);
-      drums.push({ body: drum, voice, note: drum._note });
+      drums.push({ body: drum, voice: createDrumVoice(drum._note), note: drum._note });
       Composite.add(engine.world, drum);
     }
 
-    // ── Clapper ──
-    const clapper = Bodies.circle(w / 2, roofY + 60, 11, {
-      density: 0.006, restitution: 0.75, friction: 0.02,
+    // ── LONG STRIKER ROD — reaches from roof down to drum level ──
+    const rodLength = h * 0.78;   // 78% of viewport height — reaches the drums
+    const rodWidth = 8;
+    const rodTopY = roofY + 8;
+    const rodCenterY = rodTopY + rodLength / 2;
+
+    const striker = Bodies.rectangle(w / 2, rodCenterY, rodWidth, rodLength, {
+      density: 0.004,
+      restitution: 0.6,
+      friction: 0.01,
       render: {
         fillStyle: '#c9a96e',
-        strokeStyle: 'rgba(255,215,140,0.3)',
-        lineWidth: 2
+        strokeStyle: 'rgba(255,215,140,0.2)',
+        lineWidth: 1
       },
-      label: 'clapper'
+      label: 'striker'
     });
 
-    Composite.add(engine.world, [
-      clapper,
-      Constraint.create({
-        pointA: { x: w / 2, y: roofY },
-        bodyB: clapper,
-        pointB: { x: 0, y: -11 },
-        stiffness: 0.5,
-        damping: 0.02,
-        length: 18,
-        render: { strokeStyle: 'rgba(200,170,120,0.25)', lineWidth: 0.5 }
-      })
-    ]);
+    // Hang the rod from near its top
+    const strikerConstraint = Constraint.create({
+      pointA: { x: w / 2, y: roofY },
+      bodyB: striker,
+      pointB: { x: 0, y: -rodLength / 2 + 12 },
+      stiffness: 0.35,
+      damping: 0.015,
+      length: 4,
+      render: {
+        strokeStyle: 'rgba(200,170,120,0.2)',
+        lineWidth: 0.8
+      }
+    });
+
+    Composite.add(engine.world, [striker, strikerConstraint]);
 
     // ── Wind ──
     let windStrength = 0, windTarget = 0;
     const windMeter = document.getElementById('wind-meter');
 
     function updateWind() {
-      windTarget = (Math.random() - 0.5) * 0.0012;
-      if (Math.random() < 0.06) windTarget = (Math.random() - 0.5) * 0.004;
+      windTarget = (Math.random() - 0.5) * 0.0015;
+      if (Math.random() < 0.06) windTarget = (Math.random() - 0.5) * 0.005;
     }
-    setInterval(updateWind, 1200 + Math.random() * 2000);
+    setInterval(updateWind, 1000 + Math.random() * 2000);
     updateWind();
 
     Events.on(engine, 'beforeUpdate', () => {
-      windStrength += (windTarget - windStrength) * 0.012;
+      windStrength += (windTarget - windStrength) * 0.01;
       const wx = windStrength;
-      const wy = windStrength * 0.06;
+      const wy = windStrength * 0.05;
 
       chimes.forEach(c => {
         const f = 1 - c.lengthPct * 0.6;
         Body.applyForce(c.body, c.body.position, { x: wx * f, y: wy * f });
       });
-      Body.applyForce(clapper, clapper.position, { x: wx * 2, y: wy * 0.4 });
+
+      // Apply wind to the striker rod (more force at the bottom)
+      Body.applyForce(striker, { x: striker.position.x, y: striker.position.y + rodLength * 0.4 }, {
+        x: wx * 3, y: wy * 0.3
+      });
 
       const absWind = Math.abs(windStrength);
-      const emoji = absWind < 0.0004 ? '🍃' : absWind < 0.0008 ? '🌿' : absWind < 0.0018 ? '🌾' : '🌬️';
+      const emoji = absWind < 0.0005 ? '🍃' : absWind < 0.001 ? '🌿' : absWind < 0.002 ? '🌾' : '🌬️';
       windMeter.textContent = emoji;
-      windMeter.style.opacity = 0.12 + absWind * 500;
+      windMeter.style.opacity = 0.1 + absWind * 400;
     });
 
     // ── Collisions ──
@@ -283,10 +264,15 @@
         const a = pair.bodyA, b = pair.bodyB;
         const now = Date.now();
 
-        // Chime hit
-        const chimeBody = (a.label === 'chime' ? a : (b.label === 'chime' ? b : null));
-        const other = (a === chimeBody ? b : a);
-        if (chimeBody && (other.label === 'clapper' || other.label === 'chime')) {
+        // Identify what hit what
+        const isChime = a.label === 'chime' || b.label === 'chime';
+        const isDrum = a.label === 'drum' || b.label === 'drum';
+        const isStriker = a.label === 'striker' || b.label === 'striker';
+
+        if (!isStriker) return; // only striker-initiated sounds
+
+        if (isChime) {
+          const chimeBody = a.label === 'chime' ? a : b;
           const d = chimes.find(c => c.body === chimeBody);
           if (!d) return;
           const last = lastChimeTime[d.note] || 0;
@@ -294,9 +280,10 @@
           lastChimeTime[d.note] = now;
 
           const speed = Math.sqrt((a.velocity.x - b.velocity.x)**2 + (a.velocity.y - b.velocity.y)**2);
-          const vel = Math.min(1, Math.max(0.03, speed / 20));
-          d.voice.metal.triggerAttackRelease(d.note, `${1+vel*3}`, undefined, Math.min(0.3, vel*0.6));
-          d.voice.sine.triggerAttackRelease(d.note, `${1.5+vel*3}`, undefined, Math.min(0.1, vel*0.25));
+          const vel = Math.min(1, Math.max(0.03, speed / 22));
+
+          d.voice.metal.triggerAttackRelease(d.note, `${1+vel*3}`, undefined, Math.min(0.35, vel*0.6));
+          d.voice.sine.triggerAttackRelease(d.note, `${1.5+vel*3}`, undefined, Math.min(0.12, vel*0.25));
 
           noteDisplay.textContent = `${d.note} · ${d.color.name}`;
           noteDisplay.style.color = d.color.hex;
@@ -309,10 +296,8 @@
           }
         }
 
-        // Drum hit
-        const drumBody = (a.label === 'drum' ? a : (b.label === 'drum' ? b : null));
-        const hitter = (a === drumBody ? b : a);
-        if (drumBody && hitter.label === 'clapper') {
+        if (isDrum) {
+          const drumBody = a.label === 'drum' ? a : b;
           const d = drums.find(dr => dr.body === drumBody);
           if (!d) return;
           const last = lastDrumTime[d.note] || 0;
@@ -320,9 +305,9 @@
           lastDrumTime[d.note] = now;
 
           const speed = Math.sqrt((a.velocity.x - b.velocity.x)**2 + (a.velocity.y - b.velocity.y)**2);
-          const vel = Math.min(1, Math.max(0.03, speed / 20));
-          d.voice.drum.triggerAttackRelease(d.note, '0.6', undefined, Math.min(0.5, vel*0.7));
-          d.voice.sub.triggerAttackRelease(d.note, '0.4', undefined, Math.min(0.15, vel*0.3));
+          const vel = Math.min(1, Math.max(0.03, speed / 22));
+          d.voice.drum.triggerAttackRelease(d.note, '0.6', undefined, Math.min(0.55, vel*0.7));
+          d.voice.sub.triggerAttackRelease(d.note, '0.4', undefined, Math.min(0.18, vel*0.3));
 
           Body.scale(drumBody, 1.06, 1.06);
           setTimeout(() => Body.scale(drumBody, 0.943, 0.943), 70);
@@ -332,34 +317,39 @@
 
     // ── Interactions ──
     render.canvas.addEventListener('click', (e) => {
-      const dx = e.clientX - w/2, dy = e.clientY - h/2;
+      const dx = e.clientX - w/2, dy = e.clientY - rodCenterY;
       const dist = Math.sqrt(dx*dx + dy*dy) || 1;
-      const puff = 0.012;
+      const puff = 0.015;
+
       chimes.forEach(c => Body.applyForce(c.body, c.body.position, {
         x: dx/dist * puff * (1 - c.lengthPct * 0.5),
-        y: dy/dist * puff * 0.3
+        y: dy/dist * puff * 0.2
       }));
-      Body.applyForce(clapper, clapper.position, {
-        x: dx/dist * puff * 1.5, y: dy/dist * puff * 0.5
+
+      // Push the striker rod low on its body for a good swing
+      Body.applyForce(striker, { x: striker.position.x, y: striker.position.y + rodLength * 0.35 }, {
+        x: dx/dist * puff * 2.5,
+        y: dy/dist * puff * 0.4
       });
-      windTarget += (dx/dist) * 0.0003;
+
+      windTarget += (dx/dist) * 0.0004;
     });
 
     document.body.onkeyup = (e) => {
       if (e.key === ' ' || e.code === 'Space') {
-        const gx = (Math.random()-0.5)*0.005, gy = -Math.random()*0.004;
+        const gx = (Math.random()-0.5)*0.006, gy = -Math.random()*0.005;
         chimes.forEach(c => Body.applyForce(c.body, c.body.position, { x: gx * (1-c.lengthPct*0.3), y: gy }));
-        Body.applyForce(clapper, clapper.position, { x: gx*1.5, y: gy*1.3 });
+        Body.applyForce(striker, { x: striker.position.x, y: striker.position.y + rodLength * 0.3 }, { x: gx*3, y: gy*2 });
         windMeter.textContent = '🌬️';
         windMeter.style.opacity = 0.65;
-        setTimeout(() => windMeter.style.opacity = 0.12, 800);
+        setTimeout(() => windMeter.style.opacity = 0.1, 800);
       }
     };
 
     // ── Mouse drag ──
     const mouse = Mouse.create(render.canvas);
     Composite.add(engine.world, MouseConstraint.create(engine, {
-      mouse, constraint: { stiffness: 0.12, render: { visible: false } }
+      mouse, constraint: { stiffness: 0.1, render: { visible: false } }
     }));
     render.mouse = mouse;
 
